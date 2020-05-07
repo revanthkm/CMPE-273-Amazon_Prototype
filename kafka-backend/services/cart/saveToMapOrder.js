@@ -12,7 +12,7 @@ let saveToMapOrder = async (msg, callback) => {
       var today = date.getFullYear()+"-"+(date.getMonth()+1) + "-" + date.getDate()
       console.log("today is =>"+today)
       var query = "insert into map_order_product (product_id,order_id,quantity,sellerId,status,create_date) "+
-      "values ('"+msg.productId+"','"+msg.orderId+"','"+msg.quantity+"','"+msg.sellerId+"','ordered','"+today+"')";
+      "values ('"+msg.productId+"','"+msg.orderId+"','"+msg.quantity+"','"+msg.sellerId+"','Ordered','"+today+"')";
       console.log(" the query is => "+query);
     await pool.query(query, async function (err, result) {
       console.log("Result in mapOrder=>", result+" may be errr=>"+err);
