@@ -18,6 +18,11 @@ export default class SearchProduct extends Component {
       searchTerm: "",
       rating: 0,
       sort: "",
+      maxPrice: -1,
+      minPrice: -1,
+      sellerId: null,
+      limit:10,
+      page:1
     };
     this.viewSeachResults = this.viewSeachResults.bind(this);
     // this.scroll = this.scroll.bind(this);
@@ -41,21 +46,40 @@ export default class SearchProduct extends Component {
     // console.log("state=>" + this.state.searchCategory);
     await this.setState({
       searchTerm: this.props.match.params.searchTerm,
+      searchCategory: this.props.match.params.searchCategory
     });
+    if (localStorage.getItem("role") == "Seller") {
+      await this.setState({
+        sellerId: localStorage.getItem("id"),
+      });
+    }
     // console.log("here in search==>" + this.state.searchTerm);
     await this.viewSeachResults();
   }
+
+  priceFilter = async () => {
+    var minPrice = parseInt(this.minPriceBox.value, 10);
+    var maxPrice = parseInt(this.maxPriceBox.value, 10);
+    await this.setState({
+      minPrice: minPrice,
+      maxPrice: maxPrice,
+    });
+    this.viewSeachResults();
+  };
 
   async viewSeachResults() {
     const payload = {
       searchTerm: this.state.searchTerm,
       searchCategory: this.state.searchCategory,
-      limit: 10,
-      page: 1,
+      limit: this.state.limit,
+      page: this.state.page,
       rating: this.state.rating,
       sort: this.state.sort,
+      maxPrice: this.state.maxPrice,
+      minPrice: this.state.minPrice,
+      sellerId: this.state.sellerId,
     };
-    console.log("payload before search=>",payload)
+    console.log("payload before search=>", payload);
     await axios
       .post("http://localhost:3001/api/common/search/", payload)
       .then(async (response) => {
@@ -75,7 +99,6 @@ export default class SearchProduct extends Component {
           products: response.data,
         });
       });
-
   }
   async changeHandler(e) {
     await this.setState({
@@ -83,31 +106,10 @@ export default class SearchProduct extends Component {
     });
   }
   ratingFilter = async (rating) => {
-    const payload = {
-      searchTerm: this.state.searchTerm,
-      searchCategory: this.state.searchCategory,
-      limit: 10,
-      page: 1,
-      rating: rating,
-      sort: this.state.sort,
-    };
-    await axios
-      .post("http://localhost:3001/api/common/search/", payload)
-      .then(async (response) => {
-        let len = response.data.length;
-        for (var i = 0; i < len; i++) {
-          await axios
-            .get(
-              `http://localhost:3001/api/seller/profile/${response.data[i].sellerId}`
-            )
-            .then((seller) => {
-              response.data[i].sellerName = seller.data.sellerName;
-            });
-        }
-        await this.setState({
-          products: response.data,
-        });
-      });
+    await this.setState({
+      rating:rating
+    });
+    this.viewSeachResults();
   };
 
   async changeHandlerTerm(e) {
@@ -116,15 +118,69 @@ export default class SearchProduct extends Component {
     });
   }
 
+  async componentDidUpdate(prevProps) {
+    if (
+      this.props.match.params.searchTerm != prevProps.match.params.searchTerm
+    ) {
+      console.log("here in update=>");
+      await this.setState({
+        searchTerm: this.props.match.params.searchTerm,
+      });
+      this.viewSeachResults();
+    }
+  }
+
   viewProduct = (product) => {
     this.setState({
       redirect: `/product/${product._id}`,
     });
   };
+
+  prevClick = async (e)=>{
+    let page = this.state.page-1;
+    if(page>0){
+      await this.setState({
+        page:page
+      });
+      this.viewSeachResults();
+    }
+  }
+  nextClick = async (e)=>{
+    let page = this.state.page+1;
+    if(page>0){
+      await this.setState({
+        page:page
+      });
+      this.viewSeachResults();
+    }
+  }
+
+  changeLimit = async (e) =>{
+    await this.setState({
+      limit:e.target.value
+    })
+    this.viewSeachResults();
+  }
+
   render() {
     if (this.state.redirect) {
       return <Redirect to={this.state.redirect} />;
     }
+    let paginationDiv = (
+      <div style={{ margin: "15px" }}>
+        <div>
+          <button onClick={(e) => this.prevClick(e)}>prev</button>
+          &nbsp;&nbsp;
+          <button onClick={(e) => this.nextClick(e)}>next</button>
+          &nbsp;&nbsp;
+          <select defaultValue={this.state.limit} onChange={(e) => this.changeLimit(e)}>
+            <option value="5">5</option>
+            <option value="10">10</option>
+            <option value="20">20</option>
+          </select>
+        </div>
+      </div>
+    );
     let sortAndFilter = (
       <div style={{ marginLeft: "15px" }}>
         <div className="row" style={{ fontWeight: "bold" }}>
@@ -189,6 +245,28 @@ export default class SearchProduct extends Component {
             name="rating"
           />
           &nbsp;& up
+        </div>
+        <br></br>
+        <br></br>
+        <div className="row" style={{ fontWeight: "bold" }}>
+          Filter by Price
+        </div>
+        <div className="row">
+          <input
+            ref={(ref) => (this.minPriceBox = ref)}
+            placeholder="Min"
+            type="number"
+            style={{ width: "30%" }}
+          ></input>
+          &nbsp; -{" "}
+          <input
+            ref={(ref) => (this.maxPriceBox = ref)}
+            placeholder="Max"
+            type="number"
+            style={{ width: "30%" }}
+          ></input>{" "}
+          &nbsp;
+          <button onClick={this.priceFilter}>Go</button>
         </div>
       </div>
     );
@@ -272,8 +350,19 @@ export default class SearchProduct extends Component {
               </select>
             </div>
 
+            <div className="row" style={{fontSize:"20px",fontWeight:"bold"}}>
+            <div className="row" style={{fontSize:"20px",fontWeight:"bold",marginLeft:"15px"}}>
+                Search Results : {this.state.searchTerm}
+            </div>
+            </div>
             <br></br>
             <div className="row">{sellerProducts}</div>
+            <br></br>
+            <br></br>
+            <div className="row">
+              <div className="col-md-9"></div>
+              {paginationDiv}
+            </div>
           </div>
         </div>
       </div>
